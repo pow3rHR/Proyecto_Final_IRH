@@ -1,0 +1,45 @@
+---
+- name: Verificar conectividad con NGINX local y desplegar Terraform si está caído
+  hosts: localhost
+  become: false
+  vars:
+    nginx_host: "https://noticias.local"
+    terraform_dir: "./"
+
+  tasks:
+    - name: Comprobar conectividad con NGINX local
+      uri:
+        url: "{{ nginx_host }}"
+        method: GET
+        return_content: no
+        status_code: 200
+        validate_certs: no
+        timeout: 3
+      register: nginx_status
+      ignore_errors: yes
+
+    - name: Mostrar estado de conectividad
+      debug:
+        msg: >
+          {% if nginx_status is failed %}
+            NGINX local no responde — se desplegará infraestructura cloud.
+          {% else %}
+            NGINX local activo — no se realizará despliegue.
+          {% endif %}
+
+    - name: Ejecutar Terraform apply solo si NGINX no responde
+      when: nginx_status is failed
+      block:
+        - name: Inicializar Terraform
+          ansible.builtin.command:
+            cmd: terraform init
+            chdir: "{{ terraform_dir }}"
+
+        - name: Desplegar infraestructura cloud con Terraform
+          ansible.builtin.command:
+            cmd: terraform apply -auto-approve
+            chdir: "{{ terraform_dir }}"
+
+        - name: Mostrar mensaje final
+          debug:
+            msg: "Despliegue cloud completado con Terraform."

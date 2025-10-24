@@ -1,0 +1,70 @@
+# ============================
+# Terraform
+# ============================
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+terraform.tfvars
+terraform.tfvars.json
+
+# ============================
+# Ansible
+# ============================
+*.retry
+.vault_pass
+*.vault.yml
+
+# ============================
+# Docker
+# ============================
+*.pid
+*.sock
+docker-compose.override.yml
+
+# ============================
+# Certificados / Claves
+# ============================
+*.crt
+*.key
+*.pem
+*.csr
+certs/
+
+# ============================
+# Entornos y secretos
+# ============================
+.env
+.env.*
+!.env.example
+
+# ============================
+# Python (para app Flask)
+# ============================
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.db
+*.sqlite3
+
+# ============================
+# Logs y salidas
+# ============================
+*.log
+*.out
+*.err
+
+# ============================
+# IDEs y SO
+# ============================
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

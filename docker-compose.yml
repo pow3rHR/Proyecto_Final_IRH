@@ -1,0 +1,146 @@
+#version: "3.9"
+
+services:
+# --- Cliente ---
+  client:
+    image: debian:stable-slim
+    container_name: client
+    hostname: client
+    privileged: true
+    cap_add:
+      - NET_ADMIN
+    command: sleep infinity
+    networks:
+      lan_net:
+        ipv4_address: 192.168.10.2
+    tty: true
+
+  # --- Capa 3: Base de Datos (PostgreSQL) ---
+  db:
+    image: postgres:16-alpine
+    container_name: db
+    hostname: db
+    environment:
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: supersecreto
+      POSTGRES_DB: appdb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - app_net_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U appuser -d appdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- Capa 2: Aplicación (Python/Flask) ---
+  app:
+    build: ./app
+    container_name: app
+    hostname: app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_USER: appuser
+      DB_PASSWORD: supersecreto
+      DB_NAME: appdb
+    networks:
+      - app_net_internal
+
+  # --- Capa 1: Reverse Proxy (NGINX) ---
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: nginx
+    hostname: nginx
+    depends_on:
+      app:
+        condition: service_started
+    ports:
+      - "443:443"
+    volumes:
+      - ./nginx.local/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs/server.crt:/etc/ssl/certs/server.crt:ro
+      - ./certs/server.key:/etc/ssl/private/server.key:ro
+    networks:
+      - app_net_internal
+
+  gateway:
+    build:
+      context: ./gateway-img
+    container_name: gateway
+    cap_add: ["NET_ADMIN", "SYS_MODULE", "SYS_ADMIN"]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    sysctls:
+      net.ipv4.ip_forward: 1
+      net.ipv4.conf.all.rp_filter: 0
+      net.ipv4.conf.default.rp_filter: 0
+    command: sleep infinity
+    volumes:
+    - ./site.local/conf.d:/etc/swanctl/conf.d:ro
+    networks:
+      wan_net:
+        ipv4_address: 10.10.10.2
+      lan_net:
+        ipv4_address: 192.168.10.254
+      app_net_internal:
+        ipv4_address: 172.16.10.254
+
+  cloud_gateway:
+    build:
+      context: ./gateway-img
+    container_name: cloud_gateway
+    cap_add: ["NET_ADMIN", "SYS_MODULE", "SYS_ADMIN"]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    sysctls:
+      net.ipv4.ip_forward: 1
+      net.ipv4.conf.all.rp_filter: 0
+      net.ipv4.conf.default.rp_filter: 0
+    command: sleep infinity
+    volumes:
+    - ./site.cloud/conf.d:/etc/swanctl/conf.d:ro
+    networks:
+      wan_net:
+        ipv4_address: 10.10.10.3
+      lan_net_cloud:
+        ipv4_address: 192.168.20.254
+      app_net_internal_cloud:
+        ipv4_address: 172.16.20.254
+
+# --- Definición de la Red ---
+networks:
+  app_net_internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.16.10.0/24
+    internal: true
+  lan_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.10.0/24
+  wan_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.10.0/29
+  app_net_internal_cloud:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.16.20.0/24
+    internal: true
+  lan_net_cloud:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.20.0/24
+
+# --- Definición de Volúmenes ---
+volumes:
+  pgdata:
