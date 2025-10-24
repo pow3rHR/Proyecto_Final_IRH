@@ -116,7 +116,7 @@ ansible-playbook deploy.yml
 docker stop nginx
 ansible-playbook deploy.yml
 
-## 📝 Licencia
+# 📝 Licencia
 
 Este proyecto se distribuye bajo la licencia MIT. Consulta el archivo LICENSE para más detalles.
 
